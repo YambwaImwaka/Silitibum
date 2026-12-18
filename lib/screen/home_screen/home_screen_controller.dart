@@ -32,6 +32,7 @@ import 'package:shortzz/utilities/app_res.dart';
 class HomeScreenController extends BaseController with GetSingleTickerProviderStateMixin {
   Rx<TabType> selectedReelCategory = TabType.values.first.obs;
   RxList<Post> reels = <Post>[].obs;
+  String _feedSeed = PostService.createFeedSeed();
   late AnimationController controller;
   late Animation<double> animation;
   RxBool isAnimateTab = false.obs;
@@ -202,12 +203,19 @@ class HomeScreenController extends BaseController with GetSingleTickerProviderSt
   }
 
   Future<void> fetchDiscoverPost(bool resetData) async {
+    if (resetData) {
+      _feedSeed = PostService.createFeedSeed();
+    } else if (reels.length >= 300) {
+      return;
+    }
+
     isLoading.value = true;
     try {
       List<Post> newPosts = await PostService.instance.fetchPostsDiscover(
           type: PostType.reels,
           // A reset is a fresh feed, so nothing is "already served" yet.
           excludeIds: resetData ? null : _servedPostIds,
+          feedSeed: _feedSeed,
           cancelToken: token);
       addResponseData(newPosts, resetData);
     } catch (e) {
@@ -225,7 +233,10 @@ class HomeScreenController extends BaseController with GetSingleTickerProviderSt
     }
     isLoading.value = true;
     try {
-      List<Post> newPosts = await PostService.instance.fetchPostsFollowing(type: PostType.reels, cancelToken: token);
+      List<Post> newPosts = await PostService.instance.fetchPostsFollowing(
+          type: PostType.reels,
+          lastItemId: resetData || reels.isEmpty ? null : reels.last.id?.toInt(),
+          cancelToken: token);
       addResponseData(newPosts, resetData);
     } catch (e) {
       Loggers.error('fetchFollowingPost failed: $e');
@@ -238,7 +249,11 @@ class HomeScreenController extends BaseController with GetSingleTickerProviderSt
     try {
       Position position = await LocationService.instance.getCurrentLocation(isPermissionDialogShow: true);
       List<Post> newPosts = await PostService.instance.fetchPostsNearBy(
-          type: PostType.reels, placeLat: position.latitude, placeLon: position.longitude, cancelToken: token);
+          type: PostType.reels,
+          placeLat: position.latitude,
+          placeLon: position.longitude,
+          lastItemId: resetData || reels.isEmpty ? null : reels.last.id?.toInt(),
+          cancelToken: token);
       addResponseData(newPosts, resetData);
     } catch (e) {
       Loggers.error('fetchPostsNearBy failed: $e');
@@ -308,11 +323,10 @@ class HomeScreenController extends BaseController with GetSingleTickerProviderSt
         .where((id) => id > 0)
         .toList();
 
-    // Keep the most recently served ids (the tail — reels is in feed order) and
-    // cap the list. The server bounds this too; an uncapped list would grow the
-    // request body for the whole session.
-    if (ids.length <= 150) return ids;
-    return ids.sublist(ids.length - 150);
+    // Keep the whole bounded session history so earlier reels are not served
+    // again after the user has paged past the former 150-id window.
+    if (ids.length <= 300) return ids;
+    return ids.sublist(ids.length - 300);
   }
 
   Future<void> _fetchLocation() async {

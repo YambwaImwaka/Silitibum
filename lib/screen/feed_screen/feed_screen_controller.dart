@@ -18,6 +18,7 @@ import 'package:shortzz/screen/story_view_screen/story_view_screen.dart';
 
 class FeedScreenController extends BaseController {
   RxList<Post> posts = RxList();
+  String _feedSeed = PostService.createFeedSeed();
   RxList<User> stories = RxList();
   Rx<PostCategory> selectedPostCategory = PostCategory.discover.obs;
   ScrollController postScrollController = ScrollController();
@@ -70,10 +71,16 @@ class FeedScreenController extends BaseController {
 
   Future<void> fetchDiscoverPost({bool isEmpty = false}) async {
     if (isLoading.value) return;
+    if (isEmpty) {
+      _feedSeed = PostService.createFeedSeed();
+    }
     isLoading.value = true;
     try {
-      List<Post> _post =
-          await PostService.instance.fetchPostsDiscover(type: PostType.posts);
+      List<Post> _post = await PostService.instance.fetchPostsDiscover(
+        type: PostType.posts,
+        excludeIds: isEmpty ? null : _servedPostIds,
+        feedSeed: _feedSeed,
+      );
       _addDataInPostList(_post, isEmpty);
     } catch (e) {
       // A failed fetch must never leave the loader stuck.
@@ -91,8 +98,10 @@ class FeedScreenController extends BaseController {
     if (isLoading.value) return;
     isLoading.value = true;
     try {
-      List<Post> _post =
-          await PostService.instance.fetchPostsFollowing(type: PostType.posts);
+      List<Post> _post = await PostService.instance.fetchPostsFollowing(
+        type: PostType.posts,
+        lastItemId: isEmpty || posts.isEmpty ? null : posts.last.id?.toInt(),
+      );
       _addDataInPostList(_post, isEmpty);
     } catch (e) {
       Loggers.error('feed fetchPostsFollowing failed: $e');
@@ -110,7 +119,8 @@ class FeedScreenController extends BaseController {
       List<Post> _post = await PostService.instance.fetchPostsNearBy(
           type: PostType.posts,
           placeLat: position.latitude,
-          placeLon: position.longitude);
+          placeLon: position.longitude,
+          lastItemId: isEmpty || posts.isEmpty ? null : posts.last.id?.toInt());
 
       _addDataInPostList(_post, isEmpty);
     } catch (e) {
@@ -128,6 +138,16 @@ class FeedScreenController extends BaseController {
   static const int _maxStaleFetches = 2;
   int _staleFetchCount = 0;
   bool _endReached = false;
+
+  List<int> get _servedPostIds {
+    final ids = posts
+        .map((post) => post.id)
+        .whereType<int>()
+        .where((id) => id > 0)
+        .toList();
+    if (ids.length <= _maxFeedPosts) return ids;
+    return ids.sublist(ids.length - _maxFeedPosts);
+  }
 
   _addDataInPostList(List<Post> newList, bool isEmpty) async {
     if (isEmpty) {

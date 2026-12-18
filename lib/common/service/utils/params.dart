@@ -85,6 +85,7 @@ class Params {
   static const String lastItemId = 'last_item_id';
   static const String next = 'next';
   static const String excludeIds = 'exclude_ids';
+  static const String feedSeed = 'feed_seed';
   static const String categoryId = 'category_id';
   static const String file = 'file';
   static const String filePath = 'filePath';

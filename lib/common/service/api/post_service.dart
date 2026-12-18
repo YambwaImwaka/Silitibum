@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:image_picker/image_picker.dart';
 import 'package:shortzz/common/controller/base_controller.dart';
 import 'package:shortzz/common/functions/json_parse.dart';
@@ -66,18 +68,28 @@ class PostService {
 
   static final PostService instance = PostService._();
 
+  static String createFeedSeed() {
+    final random = math.Random.secure();
+    return List<String>.generate(
+      4,
+      (_) => random.nextInt(0x7fffffff).toRadixString(16).padLeft(8, '0'),
+    ).join();
+  }
+
   /// [excludeIds] are post ids already served this session. The ranked feed has
   /// no page cursor — it scores a candidate pool each call — so without this the
   /// same high-scoring posts come back on every load-more.
   Future<List<Post>> fetchPostsDiscover(
       {required String type,
       List<int>? excludeIds,
+      String? feedSeed,
       CancelToken? cancelToken}) async {
     PostsModel model = await ApiService.instance.call(
         url: WebService.post.fetchPostsDiscover,
         param: {
           Params.limit: AppRes.paginationLimit,
           Params.types: type,
+          if (feedSeed != null) Params.feedSeed: feedSeed,
           if (excludeIds != null && excludeIds.isNotEmpty)
             Params.excludeIds: excludeIds.join(','),
         },
@@ -126,6 +138,7 @@ class PostService {
       {required String type,
       required double placeLat,
       required double placeLon,
+      int? lastItemId,
       CancelToken? cancelToken}) async {
     PostsModel model = await ApiService.instance.call(
         url: WebService.post.fetchPostsNearBy,
@@ -133,6 +146,8 @@ class PostService {
           Params.placeLat: placeLat,
           Params.placeLon: placeLon,
           Params.types: type,
+          Params.limit: AppRes.paginationLimit,
+          if (lastItemId != null) Params.lastItemId: lastItemId,
         },
         fromJson: PostsModel.fromJson,
         cancelToken: cancelToken);
@@ -140,10 +155,14 @@ class PostService {
   }
 
   Future<List<Post>> fetchPostsFollowing(
-      {required String type, CancelToken? cancelToken}) async {
+      {required String type, int? lastItemId, CancelToken? cancelToken}) async {
     PostsModel model = await ApiService.instance.call(
         url: WebService.post.fetchPostsFollowing,
-        param: {Params.limit: AppRes.paginationLimit, Params.types: type},
+        param: {
+          Params.limit: AppRes.paginationLimit,
+          Params.types: type,
+          if (lastItemId != null) Params.lastItemId: lastItemId,
+        },
         fromJson: PostsModel.fromJson,
         cancelToken: cancelToken);
     return model.data ?? [];
