@@ -25,7 +25,8 @@ workflows:
     environment:
       android_signing:
         - silitibum_upload
-      flutter: stable
+      # Keep Flutter aligned with the committed Gradle 8.14.3 / AGP 8.13.2 toolchain.
+      flutter: 3.38.5
       java: 17
       vars:
         # Play wants a unique, increasing versionCode per upload. versionCode
@@ -42,6 +43,21 @@ workflows:
           include: true
 
     scripts:
+      - name: Select Java 17 for Flutter
+        script: |
+          set -e
+          if [ -z "${JAVA_HOME:-}" ] || [ ! -x "$JAVA_HOME/bin/java" ]; then
+            echo "Codemagic Java 17 was not found at JAVA_HOME."
+            exit 1
+          fi
+          JAVA_VERSION=$("$JAVA_HOME/bin/java" -version 2>&1 | head -n 1)
+          echo "Selected JDK: $JAVA_VERSION"
+          echo "$JAVA_VERSION" | grep -E 'version "17([.]|")' >/dev/null || {
+            echo "Expected Java 17; refusing to build with an incompatible JDK."
+            exit 1
+          }
+          flutter config --jdk-dir="$JAVA_HOME"
+
       - name: Flutter dependencies
         script: flutter pub get
 
