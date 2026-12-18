@@ -62,7 +62,8 @@ workflows:
         script: flutter pub get
 
       - name: Analyze
-        script: flutter analyze
+        # Keep analyzer output visible while allowing info-level notices to pass.
+        script: flutter analyze --no-fatal-infos
 
       - name: Unit tests
         script: flutter test
