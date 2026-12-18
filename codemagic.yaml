@@ -25,8 +25,8 @@ workflows:
     environment:
       android_signing:
         - silitibum_upload
-      # Keep Flutter aligned with the committed Gradle 8.14.3 / AGP 8.13.2 toolchain.
-      flutter: 3.38.5
+      # Pin Flutter to the Android toolchain versions committed in this project.
+      flutter: 3.50.3
       java: 17
       vars:
         # Play wants a unique, increasing versionCode per upload. versionCode
