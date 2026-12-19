@@ -51,6 +51,11 @@
 -keepattributes Signature
 -keepattributes *Annotation*
 
+# WorkManager resolves Room's generated database implementation by name during
+# process startup. R8 must not remove or rename it.
+-keep class androidx.work.impl.WorkDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+
 # ---- Firebase / Crashlytics --------------------------------------------
 # SourceFile/LineNumberTable keep release stack traces readable; without them
 # Crashlytics reports are obfuscated frames with no line numbers.
